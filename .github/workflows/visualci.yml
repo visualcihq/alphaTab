@@ -37,6 +37,8 @@ jobs:
             mkdir -p "$GITHUB_WORKSPACE/visualci-out/$(dirname "$rel")"
             cp "$f" "$GITHUB_WORKSPACE/visualci-out/${rel%.new.png}.png"
           done
+          # Two one-line scores are over 22,000 px wide, past VisualCI's image size limit.
+          rm -f "$GITHUB_WORKSPACE"/visualci-out/visual-tests/notation-legend/full-{default,songbook}.png
           find "$GITHUB_WORKSPACE/visualci-out" -name '*.png' | wc -l
 
       - uses: DocSpring/visualci/clients/github-action@v0.2.33
