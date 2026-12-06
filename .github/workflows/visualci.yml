@@ -1,0 +1,45 @@
+name: VisualCI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+
+jobs:
+  visual-tests:
+    name: Render visual tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci -w packages/alphatab -w packages/transpiler -w packages/tooling --include-workspace-root
+      - run: npm run generate-typescript
+
+      # Without a reference image, each visual test saves its render as
+      # <name>.new.png. Delete the references so every render is saved.
+      - name: Remove reference images
+        run: find packages/alphatab/test-data -name '*.png' -delete
+
+      - name: Render
+        working-directory: packages/alphatab
+        run: npx vitest run || true
+
+      - name: Collect renders
+        run: |
+          mkdir -p visualci-out
+          cd packages/alphatab/test-data
+          find . -name '*.new.png' | while IFS= read -r f; do
+            rel="${f#./}"
+            mkdir -p "$GITHUB_WORKSPACE/visualci-out/$(dirname "$rel")"
+            cp "$f" "$GITHUB_WORKSPACE/visualci-out/${rel%.new.png}.png"
+          done
+          find "$GITHUB_WORKSPACE/visualci-out" -name '*.png' | wc -l
+
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
